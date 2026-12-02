@@ -131,7 +131,7 @@ tfoot td:first-child{text-align:left;padding-left:10px}
 </header>
 <div style="background:#eef6ee;border-left:4px solid #2e6b4f;padding:8px 14px;margin:10px 14px 0;font-size:13px;color:#234">
   ℹ️ Независимый пересчёт готовой продукции цеха №2 по первичным документам (формовка, реализация).
-  Старт: остатки на <b>01.11.2025</b> по 1С (счёт 1640, склад Цех № 2). Данные вносит специалист ГП, страница обновляется автоматически.
+  Старт: остатки по акту передачи на <b>01.11.2025</b>. Данные вносит специалист ГП, страница обновляется автоматически.
 </div>
 
 <div class="toolbar">
@@ -180,7 +180,6 @@ tfoot td:first-child{text-align:left;padding-left:10px}
       <div class="form-group"><label>Возврат</label><input type="text" inputmode="decimal" id="fVozvrat" min="0" placeholder="0"></div>
       <div class="form-group"><label>Реализация (продано)</label><input type="text" inputmode="decimal" id="fRealizaciya" min="0" placeholder="0"></div>
       <div class="form-group"><label>Прибыло из Канта</label><input type="text" inputmode="decimal" id="fPribilo" min="0" placeholder="0"></div>
-      <div class="form-group"><label>Оприходование</label><input type="text" inputmode="decimal" id="fOprih" min="0" placeholder="0"></div>
       <div class="form-group"><label>Перемещение</label><input type="text" inputmode="decimal" id="fPeremeshenie" min="0" placeholder="0"></div>
       <div class="form-group"><label>В брак</label><input type="text" inputmode="decimal" id="fBrak" min="0" placeholder="0"></div>
     </div>
@@ -198,7 +197,6 @@ tfoot td:first-child{text-align:left;padding-left:10px}
       <th>Формовка</th>
       <th>Возврат</th>
       <th>Из Канта</th>
-      <th>Оприход.</th>
       <th>Реализация</th>
       <th>Перемещение</th>
       <th>В брак</th>
@@ -333,7 +331,7 @@ const H = {
 
 // v4.2: дробные количества (ККС считаются половинками, как в 1С). Принимает 5,5 и 5.5
 function qn(v){if(v===null||v===undefined)return NaN;const s=String(v).replace(/\s/g,'').replace(',','.');if(s==='')return NaN;const x=Number(s);return isFinite(x)?Math.round(x*1000)/1000:NaN;}
-const QTY_FIELDS=['balance','formovka','vozvrat','realizaciya','peremeshenie','brak','pribilo','oprihodovanie','qty_in','qty_out'];
+const QTY_FIELDS=['balance','formovka','vozvrat','realizaciya','peremeshenie','brak','pribilo','qty_in','qty_out'];
 function normRow(r){QTY_FIELDS.forEach(k=>{if(r&&r[k]!==undefined&&r[k]!==null)r[k]=Number(r[k]);});return r;}
 // Дроби разрешены только у изделий, в названии которых есть метка из списка (ККС считаются половинками, как в 1С)
 const FRACTION_MARKS=['ККС'];
@@ -436,10 +434,10 @@ function setBtnLoading(id,loading,text){
 // ═══════════════════════════════════════════════════════════
 function getAggregated(){
   const a={};
-  productOrder.forEach(n=>{a[n]={formovka:0,vozvrat:0,pribilo:0,oprihodovanie:0,realizaciya:0,peremeshenie:0,brak:0};});
+  productOrder.forEach(n=>{a[n]={formovka:0,vozvrat:0,pribilo:0,realizaciya:0,peremeshenie:0,brak:0};});
   journal.forEach(r=>{
-    if(!a[r.product])a[r.product]={formovka:0,vozvrat:0,pribilo:0,oprihodovanie:0,realizaciya:0,peremeshenie:0,brak:0};
-    a[r.product].formovka+=r.formovka;a[r.product].vozvrat+=r.vozvrat;a[r.product].pribilo+=(r.pribilo||0);a[r.product].oprihodovanie+=(r.oprihodovanie||0);
+    if(!a[r.product])a[r.product]={formovka:0,vozvrat:0,pribilo:0,realizaciya:0,peremeshenie:0,brak:0};
+    a[r.product].formovka+=r.formovka;a[r.product].vozvrat+=r.vozvrat;a[r.product].pribilo+=(r.pribilo||0);
     a[r.product].realizaciya+=r.realizaciya;a[r.product].peremeshenie+=r.peremeshenie;a[r.product].brak+=r.brak;
   });
   return a;
@@ -447,7 +445,7 @@ function getAggregated(){
 function calcEnd(name,agg){
   const bs=balStart[name]||0;
   const a=agg[name]||{formovka:0,vozvrat:0,realizaciya:0,peremeshenie:0,brak:0};
-  return bs+a.formovka+a.vozvrat+(a.pribilo||0)+(a.oprihodovanie||0)-a.realizaciya-a.peremeshenie-a.brak;
+  return bs+a.formovka+a.vozvrat+(a.pribilo||0)-a.realizaciya-a.peremeshenie-a.brak;
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -552,26 +550,25 @@ function renderTable(){
   body.innerHTML='';
   // Two sets of totals: all products and filtered only
   let n=0;
-  let ts=0,tf=0,tv=0,tprib=0,top=0,tr=0,tp=0,tb=0,te=0; // ALL totals
-  let fs=0,ff=0,fv=0,fprib=0,fop=0,fr=0,fp=0,fb=0,fe=0; // FILTERED totals
+  let ts=0,tf=0,tv=0,tprib=0,tr=0,tp=0,tb=0,te=0; // ALL totals
+  let fs=0,ff=0,fv=0,fprib=0,fr=0,fp=0,fb=0,fe=0; // FILTERED totals
   productOrder.forEach(name=>{
     const bs=balStart[name]||0;
     const a=agg[name]||{formovka:0,vozvrat:0,realizaciya:0,peremeshenie:0,brak:0};
-    const end=bs+a.formovka+a.vozvrat+(a.pribilo||0)+(a.oprihodovanie||0)-a.realizaciya-a.peremeshenie-a.brak;
+    const end=bs+a.formovka+a.vozvrat+(a.pribilo||0)-a.realizaciya-a.peremeshenie-a.brak;
     // Always accumulate full totals
-    ts+=bs;tf+=a.formovka;tv+=a.vozvrat;tprib+=(a.pribilo||0);top+=(a.oprihodovanie||0);tr+=a.realizaciya;tp+=a.peremeshenie;tb+=a.brak;te+=end;
+    ts+=bs;tf+=a.formovka;tv+=a.vozvrat;tprib+=(a.pribilo||0);tr+=a.realizaciya;tp+=a.peremeshenie;tb+=a.brak;te+=end;
     if(fl&&!name.toLowerCase().includes(fl))return;
     if(negOnly&&end>=0)return;
     // Accumulate filtered totals and render row
     n++;
-    fs+=bs;ff+=a.formovka;fv+=a.vozvrat;fprib+=(a.pribilo||0);fop+=(a.oprihodovanie||0);fr+=a.realizaciya;fp+=a.peremeshenie;fb+=a.brak;fe+=end;
+    fs+=bs;ff+=a.formovka;fv+=a.vozvrat;fprib+=(a.pribilo||0);fr+=a.realizaciya;fp+=a.peremeshenie;fb+=a.brak;fe+=end;
     const ec=end>0?'pos':end<0?'neg':'zer';
     const row=document.createElement('tr');
     row.innerHTML=`<td>${n}</td><td class="name-cell">${escapeHtml(name)}</td>
       <td class="bal-s">${bs}</td>
       <td class="num">${a.formovka||''}</td><td class="num">${a.vozvrat||''}</td>
       <td class="num">${(a.pribilo||0)||''}</td>
-      <td class="num">${(a.oprihodovanie||0)||''}</td>
       <td class="num">${a.realizaciya||''}</td><td class="num">${a.peremeshenie||''}</td>
       <td class="num">${a.brak||''}</td>
       <td class="bal-e ${ec}">${end}</td>`;
@@ -586,7 +583,7 @@ function renderTable(){
         dp=showF?fp:tp, db=showF?fb:tb, de=showF?fe:te;
   document.getElementById('tableFoot').innerHTML=`<tr>
     <td colspan="2" style="text-align:left;padding-left:10px">${lbl}</td>
-    <td>${ds||0}</td><td>${df||''}</td><td>${dv||''}</td><td>${showF?fprib:tprib||''}</td><td>${(showF?fop:top)||''}</td><td>${dr||''}</td><td>${dp||''}</td><td>${db||''}</td><td>${de||0}</td>
+    <td>${ds||0}</td><td>${df||''}</td><td>${dv||''}</td><td>${showF?fprib:tprib||''}</td><td>${dr||''}</td><td>${dp||''}</td><td>${db||''}</td><td>${de||0}</td>
   </tr>`;
 }
 
@@ -597,7 +594,7 @@ function updateStats(){
     const bs=balStart[name]||0;
     const a=agg[name]||{formovka:0,vozvrat:0,realizaciya:0,peremeshenie:0,brak:0};
     ts+=bs;tf+=a.formovka;tr+=a.realizaciya;
-    const e=bs+a.formovka+a.vozvrat+(a.pribilo||0)+(a.oprihodovanie||0)-a.realizaciya-a.peremeshenie-a.brak;
+    const e=bs+a.formovka+a.vozvrat+(a.pribilo||0)-a.realizaciya-a.peremeshenie-a.brak;
     te+=e; if(e<0)neg++;
   });
   const days=[...new Set(journal.map(r=>r.date))].length;
@@ -661,13 +658,13 @@ async function applyEntry(){
   const date=document.getElementById('entryDate').value;
   if(!date){showToast('Укажите дату',true);return;}
   {const bad=dateOutOfMonth(date);if(bad){showToast(bad,true);return;}}
-  const fm=ni('fFormovka'),vz=ni('fVozvrat'),pb=ni('fPribilo'),op=ni('fOprih'),rl=ni('fRealizaciya'),pr=ni('fPeremeshenie'),br=ni('fBrak');
-  if(fm+vz+pb+op+rl+pr+br===0){showToast('Введите хотя бы одно значение',true);return;}
-  if(badFraction(selectedEntryProduct,[fm,vz,pb,op,rl,pr,br])){showToast(fractionMsg(selectedEntryProduct),true);return;}
+  const fm=ni('fFormovka'),vz=ni('fVozvrat'),pb=ni('fPribilo'),rl=ni('fRealizaciya'),pr=ni('fPeremeshenie'),br=ni('fBrak');
+  if(fm+vz+pb+rl+pr+br===0){showToast('Введите хотя бы одно значение',true);return;}
+  if(badFraction(selectedEntryProduct,[fm,vz,pb,rl,pr,br])){showToast(fractionMsg(selectedEntryProduct),true);return;}
 
   // Проверка: после этой записи остаток не должен уйти в минус
   const currentEnd=calcEnd(selectedEntryProduct,getAggregated());
-  const newEnd=currentEnd+fm+vz+pb+op-rl-pr-br;
+  const newEnd=currentEnd+fm+vz+pb-rl-pr-br;
   // v5.0: минус разрешён без вопросов, просто предупреждаем (видно красным в таблице)
   if(newEnd<0) setTimeout(()=>showToast(`⚠️ «${selectedEntryProduct}» в минусе: ${newEnd} шт.`,true),1800);
 
@@ -675,7 +672,7 @@ async function applyEntry(){
   try{
     const res=await sbPost('journal',[{
       month_id:curMonthId,date,product:selectedEntryProduct,
-      formovka:fm,vozvrat:vz,pribilo:pb,oprihodovanie:op,realizaciya:rl,peremeshenie:pr,brak:br
+      formovka:fm,vozvrat:vz,pribilo:pb,realizaciya:rl,peremeshenie:pr,brak:br
     }]);
     journal.push(normRow(res[0]));
     renderTable();updateStats();
@@ -687,7 +684,7 @@ async function applyEntry(){
 }
 
 function clearEntry(){
-  ['fFormovka','fVozvrat','fPribilo','fOprih','fRealizaciya','fPeremeshenie','fBrak'].forEach(id=>document.getElementById(id).value='');
+  ['fFormovka','fVozvrat','fPribilo','fRealizaciya','fPeremeshenie','fBrak'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('entrySearch').value='';
   document.getElementById('productFound').textContent='';
   selectedEntryProduct='';
@@ -871,7 +868,7 @@ async function recalcChainFrom(monthId){
       ]);
       const end={};
       bs.forEach(r=>{end[r.product]=(end[r.product]||0)+(r.balance||0);});
-      j.forEach(r=>{end[r.product]=(end[r.product]||0)+r.formovka+r.vozvrat+(r.pribilo||0)+(r.oprihodovanie||0)-r.realizaciya-r.peremeshenie-r.brak;});
+      j.forEach(r=>{end[r.product]=(end[r.product]||0)+r.formovka+r.vozvrat+(r.pribilo||0)-r.realizaciya-r.peremeshenie-r.brak;});
       const rows=Object.entries(end).map(([product,balance])=>({month_id:months[i+1].id,product,balance:Math.round(balance*1000)/1000}));
       if(rows.length)await sbUpsert('bal_start',rows,'month_id,product');
     }
@@ -977,7 +974,6 @@ function renderJournal(){
           <th style="padding:6px;text-align:center;width:72px">Формовка</th>
           <th style="padding:6px;text-align:center;width:66px">Возврат</th>
           <th style="padding:6px;text-align:center;width:70px">Из Канта</th>
-          <th style="padding:6px;text-align:center;width:70px">Оприход.</th>
           <th style="padding:6px;text-align:center;width:80px">Реализация</th>
           <th style="padding:6px;text-align:center;width:80px">Перемещение</th>
           <th style="padding:6px;text-align:center;width:60px">В брак</th>
@@ -988,7 +984,6 @@ function renderJournal(){
           <td style="text-align:center;padding:5px;font-size:12px">${r.formovka||''}</td>
           <td style="text-align:center;padding:5px;font-size:12px">${r.vozvrat||''}</td>
           <td style="text-align:center;padding:5px;font-size:12px">${r.pribilo||''}</td>
-          <td style="text-align:center;padding:5px;font-size:12px">${r.oprihodovanie||''}</td>
           <td style="text-align:center;padding:5px;font-size:12px">${r.realizaciya||''}</td>
           <td style="text-align:center;padding:5px;font-size:12px">${r.peremeshenie||''}</td>
           <td style="text-align:center;padding:5px;font-size:12px">${r.brak||''}</td>
@@ -1019,7 +1014,6 @@ function openEditJournal(id){
       <div><label style="display:block;font-size:11px;color:#666;margin-bottom:3px;font-weight:600">Формовка</label><input type="text" inputmode="decimal" id="ej_fm" value="${rec.formovka}" min="0" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:13px"></div>
       <div><label style="display:block;font-size:11px;color:#666;margin-bottom:3px;font-weight:600">Возврат</label><input type="text" inputmode="decimal" id="ej_vz" value="${rec.vozvrat}" min="0" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:13px"></div>
       <div><label style="display:block;font-size:11px;color:#666;margin-bottom:3px;font-weight:600">Из Канта</label><input type="text" inputmode="decimal" id="ej_pb" value="${rec.pribilo||0}" min="0" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:13px"></div>
-      <div><label style="display:block;font-size:11px;color:#666;margin-bottom:3px;font-weight:600">Оприходование</label><input type="text" inputmode="decimal" id="ej_op" value="${rec.oprihodovanie||0}" min="0" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:13px"></div>
       <div><label style="display:block;font-size:11px;color:#666;margin-bottom:3px;font-weight:600">Реализация</label><input type="text" inputmode="decimal" id="ej_rl" value="${rec.realizaciya}" min="0" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:13px"></div>
       <div><label style="display:block;font-size:11px;color:#666;margin-bottom:3px;font-weight:600">Перемещение</label><input type="text" inputmode="decimal" id="ej_pr" value="${rec.peremeshenie}" min="0" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:13px"></div>
       <div><label style="display:block;font-size:11px;color:#666;margin-bottom:3px;font-weight:600">В брак</label><input type="text" inputmode="decimal" id="ej_br" value="${rec.brak}" min="0" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:13px"></div>
@@ -1033,21 +1027,21 @@ async function saveJournalEdit(){
   if(!rec)return;
   const upd={
     date:document.getElementById('ej_date').value,
-    formovka:ni('ej_fm'),vozvrat:ni('ej_vz'),pribilo:ni('ej_pb'),oprihodovanie:ni('ej_op'),
+    formovka:ni('ej_fm'),vozvrat:ni('ej_vz'),pribilo:ni('ej_pb'),
     realizaciya:ni('ej_rl'),peremeshenie:ni('ej_pr'),brak:ni('ej_br')
   };
   if(!upd.date){showToast('Укажите дату',true);return;}
   {const bad=dateOutOfMonth(upd.date);if(bad){showToast(bad,true);return;}}
-  if(badFraction(rec.product,[upd.formovka,upd.vozvrat,upd.pribilo,upd.oprihodovanie,upd.realizaciya,upd.peremeshenie,upd.brak])){showToast(fractionMsg(rec.product),true);return;}
+  if(badFraction(rec.product,[upd.formovka,upd.vozvrat,upd.pribilo,upd.realizaciya,upd.peremeshenie,upd.brak])){showToast(fractionMsg(rec.product),true);return;}
 
   // Проверка: убираем старый вклад этой записи, добавляем новый, смотрим итоговый остаток
   const agg=getAggregated();
-  const a=agg[rec.product]||{formovka:0,vozvrat:0,pribilo:0,oprihodovanie:0,realizaciya:0,peremeshenie:0,brak:0};
+  const a=agg[rec.product]||{formovka:0,vozvrat:0,pribilo:0,realizaciya:0,peremeshenie:0,brak:0};
   const withoutThisRecord=
-    (a.formovka-rec.formovka)+(a.vozvrat-rec.vozvrat)+((a.pribilo||0)-(rec.pribilo||0))+((a.oprihodovanie||0)-(rec.oprihodovanie||0))
+    (a.formovka-rec.formovka)+(a.vozvrat-rec.vozvrat)+((a.pribilo||0)-(rec.pribilo||0))
     -(a.realizaciya-rec.realizaciya)-(a.peremeshenie-rec.peremeshenie)-(a.brak-rec.brak);
   const baseBalance=(balStart[rec.product]||0)+withoutThisRecord;
-  const newEnd=baseBalance+upd.formovka+upd.vozvrat+(upd.pribilo||0)+(upd.oprihodovanie||0)-upd.realizaciya-upd.peremeshenie-upd.brak;
+  const newEnd=baseBalance+upd.formovka+upd.vozvrat+(upd.pribilo||0)-upd.realizaciya-upd.peremeshenie-upd.brak;
   if(newEnd<0) setTimeout(()=>showToast(`⚠️ «${rec.product}» в минусе: ${newEnd} шт.`,true),1800);
 
   setBtnLoading('saveJBtn',true,'✅ Сохранить');
@@ -1097,18 +1091,18 @@ function exportExcel(){
   const m=months.find(m=>m.id===curMonthId);
   const data=[
     ['','',`Отчет за ${m?.name||''}`],
-    ['','Наименование изделий','Остаток на нач.','Формовка','Возврат','Из Канта','Оприходование','Реализация','Перемещение','В брак','Остаток на кон.'],
-    ['','','шт.','шт.','шт.','шт.','шт.','шт.','шт.','шт.','шт.'],
+    ['','Наименование изделий','Остаток на нач.','Формовка','Возврат','Из Канта','Реализация','Перемещение','В брак','Остаток на кон.'],
+    ['','','шт.','шт.','шт.','шт.','шт.','шт.','шт.','шт.'],
   ];
-  let ts=0,tf=0,tv=0,tprib=0,top=0,tr=0,tp=0,tb=0,te=0;
+  let ts=0,tf=0,tv=0,tprib=0,tr=0,tp=0,tb=0,te=0;
   productOrder.forEach((name,i)=>{
     const bs=balStart[name]||0;
     const a=agg[name]||{formovka:0,vozvrat:0,realizaciya:0,peremeshenie:0,brak:0};
-    const end=bs+a.formovka+a.vozvrat+(a.pribilo||0)+(a.oprihodovanie||0)-a.realizaciya-a.peremeshenie-a.brak;
-    ts+=bs;tf+=a.formovka;tv+=a.vozvrat;tprib+=(a.pribilo||0);top+=(a.oprihodovanie||0);tr+=a.realizaciya;tp+=a.peremeshenie;tb+=a.brak;te+=end;
-    data.push([i+1,name,bs||'',a.formovka||'',a.vozvrat||'',(a.pribilo||0)||'',(a.oprihodovanie||0)||'',a.realizaciya||'',a.peremeshenie||'',a.brak||'',end||'']);
+    const end=bs+a.formovka+a.vozvrat+(a.pribilo||0)-a.realizaciya-a.peremeshenie-a.brak;
+    ts+=bs;tf+=a.formovka;tv+=a.vozvrat;tprib+=(a.pribilo||0);tr+=a.realizaciya;tp+=a.peremeshenie;tb+=a.brak;te+=end;
+    data.push([i+1,name,bs||'',a.formovka||'',a.vozvrat||'',(a.pribilo||0)||'',a.realizaciya||'',a.peremeshenie||'',a.brak||'',end||'']);
   });
-  data.push(['','Итого:',ts,tf||'',tv||'',tprib||'',top||'',tr||'',tp||'',tb||'',te]);
+  data.push(['','Итого:',ts,tf||'',tv||'',tprib||'',tr||'',tp||'',tb||'',te]);
   data.push([],[' ','Начальник цеха №2'],[' ','Специалист ГП ОМТО'],[' ','Бухгалтер']);
   const ws=XLSX.utils.aoa_to_sheet(data);
   ws['!cols']=[{wch:5},{wch:32},{wch:14},{wch:12},{wch:10},{wch:14},{wch:14},{wch:10},{wch:14}];
@@ -1125,13 +1119,13 @@ function exportFilteredExcel(){
   const from=document.getElementById('jFrom').value;
   const to=document.getElementById('jTo').value;
   const wb=XLSX.utils.book_new();
-  const jData=[['Дата','Продукция','Формовка','Возврат','Из Канта','Оприходование','Реализация','Перемещение','В брак']];
-  let tf=0,tv=0,tprib=0,top=0,tr=0,tp=0,tb=0;
+  const jData=[['Дата','Продукция','Формовка','Возврат','Из Канта','Реализация','Перемещение','В брак']];
+  let tf=0,tv=0,tprib=0,tr=0,tp=0,tb=0;
   [...rows].sort((a,b)=>a.date.localeCompare(b.date)).forEach(r=>{
-    jData.push([r.date,r.product,r.formovka||'',r.vozvrat||'',(r.pribilo||'')||'',(r.oprihodovanie||'')||'',r.realizaciya||'',r.peremeshenie||'',r.brak||'']);
-    tf+=r.formovka;tv+=r.vozvrat;tprib+=(r.pribilo||0);top+=(r.oprihodovanie||0);tr+=r.realizaciya;tp+=r.peremeshenie;tb+=r.brak;
+    jData.push([r.date,r.product,r.formovka||'',r.vozvrat||'',(r.pribilo||'')||'',r.realizaciya||'',r.peremeshenie||'',r.brak||'']);
+    tf+=r.formovka;tv+=r.vozvrat;tprib+=(r.pribilo||0);tr+=r.realizaciya;tp+=r.peremeshenie;tb+=r.brak;
   });
-  jData.push(['ИТОГО','',tf||'',tv||'',tprib||'',top||'',tr||'',tp||'',tb||'']);
+  jData.push(['ИТОГО','',tf||'',tv||'',tprib||'',tr||'',tp||'',tb||'']);
   const ws1=XLSX.utils.aoa_to_sheet(jData);
   ws1['!cols']=[{wch:12},{wch:30},{wch:12},{wch:10},{wch:14},{wch:14},{wch:10}];
   XLSX.utils.book_append_sheet(wb,ws1,'Журнал');
