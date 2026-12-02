@@ -129,6 +129,10 @@ tfoot td:first-child{text-align:left;padding-left:10px}
   <h1>📦 Учёт готовой продукции — ЗАО «Кум-Шагыл»</h1>
   <span id="lockBadge" class="lock-badge" style="display:none">👁 Только просмотр</span><span class="conn conn-wait" id="connStatus">⏳ Подключение...</span>
 </header>
+<div style="background:#eef6ee;border-left:4px solid #2e6b4f;padding:8px 14px;margin:10px 14px 0;font-size:13px;color:#234">
+  ℹ️ Независимый пересчёт готовой продукции цеха №2 по первичным документам (формовка, реализация).
+  Старт: остатки по акту передачи на <b>01.11.2025</b>. Данные вносит специалист ГП, страница обновляется автоматически.
+</div>
 
 <div class="toolbar">
   <div class="month-selector">
@@ -138,11 +142,10 @@ tfoot td:first-child{text-align:left;padding-left:10px}
   <button class="btn btn-blue" id="toggleEntryFormBtn" onclick="toggleEntryForm()">✏️ Ввести данные</button>
   <button class="btn btn-green" onclick="exportExcel()">⬇️ Экспорт Excel</button>
   <button class="btn btn-orange" id="newMonthBtn" onclick="showNewMonthModal()">📅 Новый месяц</button>
-  <label class="btn btn-purple" id="importBtn" style="cursor:pointer">
-    ⬆️ Импорт<input type="file" accept=".xlsx" style="display:none" onchange="importFromExcel(this)">
-  </label>
+  <!-- v5.1: импорт из Excel отключён -->
   <button class="btn" id="balStartBtn" style="background:#2e6b4f;color:#fff" onclick="showEditBalStartModal()">📝 Нач. остатки</button>
   <button class="btn btn-teal" id="addProductBtn" onclick="showAddProductModal()">➕ Новое изделие</button>
+  <button class="btn" id="renameProductBtn" style="background:#6b4f2e;color:#fff" onclick="showRenameProductModal()">✏️ Переименовать</button>
   <div class="search-wrap">
     <input type="text" id="searchInput" placeholder="🔍 Поиск..." oninput="filterTable(this.value)" autocomplete="off">
   </div>
@@ -173,12 +176,12 @@ tfoot td:first-child{text-align:left;padding-left:10px}
     </div>
     <div class="product-found" id="productFound"></div>
     <div class="form-grid">
-      <div class="form-group"><label>Формовка (изготовлено)</label><input type="number" id="fFormovka" min="0" placeholder="0"></div>
-      <div class="form-group"><label>Возврат</label><input type="number" id="fVozvrat" min="0" placeholder="0"></div>
-      <div class="form-group"><label>Реализация (продано)</label><input type="number" id="fRealizaciya" min="0" placeholder="0"></div>
-      <div class="form-group"><label>Прибыло из Канта</label><input type="number" id="fPribilo" min="0" placeholder="0"></div>
-      <div class="form-group"><label>Перемещение</label><input type="number" id="fPeremeshenie" min="0" placeholder="0"></div>
-      <div class="form-group"><label>В брак</label><input type="number" id="fBrak" min="0" placeholder="0"></div>
+      <div class="form-group"><label>Формовка (изготовлено)</label><input type="text" inputmode="decimal" id="fFormovka" min="0" placeholder="0"></div>
+      <div class="form-group"><label>Возврат</label><input type="text" inputmode="decimal" id="fVozvrat" min="0" placeholder="0"></div>
+      <div class="form-group"><label>Реализация (продано)</label><input type="text" inputmode="decimal" id="fRealizaciya" min="0" placeholder="0"></div>
+      <div class="form-group"><label>Прибыло из Канта</label><input type="text" inputmode="decimal" id="fPribilo" min="0" placeholder="0"></div>
+      <div class="form-group"><label>Перемещение</label><input type="text" inputmode="decimal" id="fPeremeshenie" min="0" placeholder="0"></div>
+      <div class="form-group"><label>В брак</label><input type="text" inputmode="decimal" id="fBrak" min="0" placeholder="0"></div>
     </div>
     <div style="display:flex;gap:8px">
       <button class="btn btn-blue" id="applyBtn" onclick="applyEntry()">✅ Применить</button>
@@ -277,7 +280,7 @@ tfoot td:first-child{text-align:left;padding-left:10px}
     </div>
     <div style="margin-bottom:14px">
       <label style="font-size:12px;color:#666;font-weight:600">Начальный остаток (шт.):</label>
-      <input type="number" id="newProductBal" min="0" value="0" style="width:100%;margin-top:4px;padding:7px 10px;border:1px solid #ccc;border-radius:4px;font-size:13px">
+      <input type="text" inputmode="decimal" id="newProductBal" min="0" value="0" style="width:100%;margin-top:4px;padding:7px 10px;border:1px solid #ccc;border-radius:4px;font-size:13px">
     </div>
     <div class="info-box">💡 Изделие добавится в текущий месяц и сохранится в базу данных.</div>
     <div class="modal-btns">
@@ -288,17 +291,28 @@ tfoot td:first-child{text-align:left;padding-left:10px}
 </div>
 
 
-<!-- PASSWORD MODAL -->
-<div class="pw-overlay" id="pwOverlay">
-  <div class="pw-box">
-    <h2>🔐 Ввод данных</h2>
-    <p>Введите пароль специалиста для доступа к редактированию. Для просмотра — нажмите "Только просмотр".</p>
-    <input type="password" id="pwInput" placeholder="••••••••" onkeydown="if(event.key==='Enter')checkPassword()">
-    <div class="pw-error" id="pwError"></div>
-    <button class="btn-pw" onclick="checkPassword()">🔓 Войти</button>
+<!-- MODAL: RENAME PRODUCT (v5.0) -->
+<div class="modal-overlay" id="renameProductModal">
+  <div class="modal">
+    <h2>✏️ Переименовать изделие</h2>
+    <div style="margin-bottom:14px">
+      <label style="font-size:12px;color:#666;font-weight:600">Изделие:</label>
+      <select id="renOld" style="width:100%;margin-top:4px;padding:7px 10px;border:1px solid #ccc;border-radius:4px;font-size:13px"></select>
+    </div>
+    <div style="margin-bottom:14px">
+      <label style="font-size:12px;color:#666;font-weight:600">Новое название:</label>
+      <input type="text" id="renNew" style="width:100%;margin-top:4px;padding:7px 10px;border:1px solid #ccc;border-radius:4px;font-size:13px">
+    </div>
+    <div class="info-box">💡 Название поменяется во ВСЕХ месяцах: в остатках и в журнале. Пишите точно как в 1С, иначе сверка не найдёт изделие.</div>
+    <div class="modal-btns">
+      <button class="btn btn-blue" id="renBtn" onclick="renameProduct()">✅ Переименовать</button>
+      <button class="btn btn-dark" onclick="closeModal('renameProductModal')">Отмена</button>
+    </div>
   </div>
-  <span class="pw-skip" onclick="viewOnly()">👁 Только просмотр</span>
 </div>
+
+<!-- PASSWORD MODAL -->
+<!-- онлайн-версия: только просмотр, окна пароля нет -->
 <div class="toast" id="toast"></div>
 
 <script>
@@ -314,6 +328,17 @@ const H = {
   'Prefer': 'return=representation'
 };
 
+
+// v4.2: дробные количества (ККС считаются половинками, как в 1С). Принимает 5,5 и 5.5
+function qn(v){if(v===null||v===undefined)return NaN;const s=String(v).replace(/\s/g,'').replace(',','.');if(s==='')return NaN;const x=Number(s);return isFinite(x)?Math.round(x*1000)/1000:NaN;}
+const QTY_FIELDS=['balance','formovka','vozvrat','realizaciya','peremeshenie','brak','pribilo','qty_in','qty_out'];
+function normRow(r){QTY_FIELDS.forEach(k=>{if(r&&r[k]!==undefined&&r[k]!==null)r[k]=Number(r[k]);});return r;}
+// Дроби разрешены только у изделий, в названии которых есть метка из списка (ККС считаются половинками, как в 1С)
+const FRACTION_MARKS=['ККС'];
+function allowsFraction(name){const u=String(name||'').toUpperCase();return FRACTION_MARKS.some(m=>u.includes(m));}
+function badFraction(name,vals){return !allowsFraction(name)&&vals.some(v=>Number(v)%1!==0);}
+function fractionMsg(n){return `«${n}» считается только целыми. Дробное количество разрешено только для ККС.`;}
+
 async function sbGet(table, q=''){
   // PostgREST ограничивает ответ по умолчанию 1000 строками.
   // Чтобы получить ВСЕ строки, читаем постранично через заголовок Range.
@@ -326,7 +351,7 @@ async function sbGet(table, q=''){
     });
     if(!r.ok) throw new Error(await r.text());
     const batch=await r.json();
-    all=all.concat(batch);
+    all=all.concat(batch.map(normRow));
     if(batch.length<pageSize) break; // последняя страница
     offset+=pageSize;
   }
@@ -359,523 +384,10 @@ async function sbUpsert(table, body, onConflict){
 // ═══════════════════════════════════════════════════════════
 // PRODUCTS — полный список изделий (эталон порядка)
 // ═══════════════════════════════════════════════════════════
-const PRODUCTS = [
-  "ЛР-8",
-  "ЛР-10",
-  "КС-7-9",
-  "КС-7-3",
-  "1ПП 10-2",
-  "1ПП 15-2",
-  "1ПП 20-2",
-  "КЦД-1-10",
-  "КЦД-1-15",
-  "КЦД-1-20",
-  "3К3-100",
-  "Г-10-30",
-  "Г-12-30",
-  "Г-15-30",
-  "КС-10-9",
-  "КС-10-6",
-  "КС-10-3",
-  "КС-15-9",
-  "КС-15-6",
-  "КС-20-9",
-  "КС-20-6",
-  "3К8-100 (1,5дор)",
-  "люк",
-  "ККС-2",
-  "ККС-3",
-  "ККС-4",
-  "Л1* лоток",
-  "ЛТ-1А",
-  "Л-2-2",
-  "Л-3-2",
-  "Л-4-8",
-  "Л-4-8*",
-  "Л-5-8",
-  "Л-5-8*",
-  "Л-6-8",
-  "Л-6-8*",
-  "Л-7-8",
-  "Л-7-8*",
-  "Л-10-8",
-  "Л-10-8*",
-  "Л-11-8",
-  "Л-11-8*",
-  "Л-14-8",
-  "Л-14-8*",
-  "Л-15-8",
-  "Л-15-8*",
-  "Л-25-8",
-  "Л-29-8",
-  "Л 16-8*",
-  "Л-34-8",
-  "Л-27-8",
-  "П-5-8",
-  "П 8-8*",
-  "П-8-8",
-  "П-11-8",
-  "П-15-8",
-  "П-1",
-  "П-60-45",
-  "П-60-90",
-  "П-50-50",
-  "ПТ-1 (крышка для ЛТ 1А)",
-  "Т-40",
-  "ТР 60-40",
-  "ТР 80-40",
-  "ТР-100",
-  "ТР-140",
-  "ЛР-4",
-  "ЛР-6",
-  "БРП 62-8-3",
-  "ПО-25-20-15",
-  "ПК 18-10",
-  "ПК-19-12",
-  "ПК-20-10",
-  "ПК-20-12",
-  "ПК-21-10",
-  "ПК-21-12",
-  "ПК-22-12",
-  "ПК 22-10",
-  "ПК-23-12",
-  "ПК-23-10",
-  "ПК-24-12",
-  "ПК-24-10",
-  "ПК-25-12",
-  "ПК-25-10",
-  "ПК-26-12",
-  "ПК-26-10",
-  "ПК-27-12",
-  "ПК-27-10",
-  "ПК-28-12",
-  "ПК-28-10",
-  "ПК-29-12",
-  "ПК-29-10",
-  "ПК-30-12",
-  "ПК 30-10",
-  "ПК-31-12",
-  "ПК-31-10",
-  "ПК-32-12",
-  "ПК-32-10",
-  "ПК-33-12",
-  "ПК-33-10",
-  "ПК-34-12",
-  "ПК-34-10",
-  "ПК-35-12",
-  "ПК-35-10",
-  "ПК-36-12",
-  "ПК-36-10",
-  "ПК-37-12",
-  "ПК-37-10",
-  "ПК-38-12",
-  "ПК-38-10",
-  "ПК-39-12",
-  "ПК-39-10",
-  "ПК 40-12",
-  "ПК 40-10",
-  "ПК-41-12",
-  "ПК-41-10",
-  "ПК-42-12",
-  "ПК-42-10",
-  "ПК-43-12",
-  "ПК-43-10",
-  "ПК-44-12",
-  "ПК-44-10",
-  "ПК-45-12",
-  "ПК-45-10",
-  "ПК-46-12",
-  "ПК-46-10",
-  "ПК-47-12",
-  "ПК-47-10",
-  "ПК-48-10",
-  "ПК-48-12",
-  "ПК-49-12",
-  "ПК-49-10",
-  "ПК-50-12",
-  "ПК-51-12",
-  "ПК-50-10",
-  "ПК-51-10",
-  "ПК-52-12",
-  "ПК-53-12",
-  "ПК-52-10",
-  "ПК-53-10",
-  "ПК-54-12",
-  "ПК-54-10",
-  "ПК-55-12",
-  "ПК-55-10",
-  "ПК-56-12",
-  "ПК-56-10",
-  "ПК-57-12",
-  "ПК-57-10",
-  "ПК-58-12",
-  "ПК-58-10",
-  "ПК-59-12",
-  "ПК-59-10",
-  "ПК-60-12",
-  "ПК-60-10",
-  "ПК-61-12",
-  "ПК-61-10",
-  "ПК-62-12",
-  "ПК-62-10",
-  "ПК-63-12",
-  "ПК-63-10",
-  "ПК-56-10-8Н",
-  "ПК-54-10-8Н",
-  "ПК-56-12-8Н",
-  "ПК-57-12-8Н",
-  "ПК-59-12-8Н",
-  "ПК-59-10-8Н",
-  "ПК-63-12-8Н",
-  "ПК-63-10-8Н",
-  "3К4-100",
-  "СТК-5",
-  "СТК-7",
-  "ПН-15",
-  "ЛБ-5",
-  "БПК3.210",
-  "Н1.302",
-  "П1.95",
-  "П1.240",
-  "СТ1-150",
-  "БЛ1.201",
-  "П2.142",
-  "ПК 26-10",
-  "ПС-1* (склеп)",
-  "П2.210",
-  "СТ-7 п",
-  "СТ-7л",
-  "ППТ",
-  "П1-190",
-  "ПК 54-12-8н",
-  "ПК 61-10-8н",
-  "ПК 61-12-8н",
-  "ПК 30-12",
-  "ПК 19-10",
-  "ПН-10",
-  "ПК 28-12",
-  "1П 35*28*30",
-  "цвет 1-1",
-  "ПО-25-25-15",
-  "БСПО",
-  "ПТ-30",
-  "С-11",
-  "С-7,5",
-  "ЖБС-1",
-  "цветочница",
-  "цвет 1,1-1,4-58",
-  "БО-1",
-  "БО-4",
-  "БО-4*",
-  "БО-2",
-  "ЛТ-1А*",
-  "Б1-18-3-45 Балка мост.",
-  "Б1-24-3 Балка мост.",
-  "П1.660",
-  "СВ 95 (столб)",
-  "СВ 105 (столб)",
-  "СВ 110 (столб)",
-  "ПК 400.124.25 ТА 500-45 Л",
-  "ПК 400.98.25 ТА",
-  "МП-4",
-  "ЗК 9-100",
-  "П 1 (4,4*1,2*0,3)",
-  "П2.176",
-  "БО 30.6.8.",
-  "Парапед дорожный(будиль)",
-  "ЗП 20.100",
-  "ПМ-7",
-  "ПМК-7",
-  "ФБС 12-4-6",
-  "ФБС 24-4-6",
-  "БР-100(дор.бордюр)",
-  "КБУ(тротуар.бордюр)",
-  "ФБС-24-5-6",
-  "ФБС-12-5-6",
-  "ОБ (ограж.блок)",
-  "БС-1",
-  "Б-5 (спец.заказ)",
-  "брусок бол",
-  "кирпичи",
-  "ФБС 08-04-6",
-  "ФБС-06-4-6",
-  "У-1",
-  "ФБС-08-5-6",
-  "ФБС-02.4-6",
-  "ФБС-18.4.6",
-  "ФБС-12-5а",
-  "Блок Б-2 (спец)",
-  "Блок Б-3 (спец)",
-  "подст п/цве",
-  "БР-1,5-2,0",
-  "БР-1,-2,0",
-  "Б-1",
-  "Б-4",
-  "Б-3",
-  "Б-6",
-  "Б-2",
-  "Б-7",
-  "А6К7"
-];
+// v5.0: список изделий берётся из базы (bal_start текущего месяца), названия как в 1С
+const PRODUCTS = [];
 
-const MAY_DATA = [
-  {name:"ЛР-8",bs:46,fm:0,vz:0,rl:0,pr:0,br:0,be:46},
-  {name:"ЛР-10",bs:9,fm:0,vz:0,rl:4,pr:0,br:0,be:5},
-  {name:"КС-7-9",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"КС-7-3",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"1ПП 10-2",bs:28,fm:70,vz:0,rl:70,pr:0,br:0,be:28},
-  {name:"1ПП 15-2",bs:61,fm:141,vz:0,rl:88,pr:0,br:0,be:114},
-  {name:"1ПП 20-2",bs:98,fm:0,vz:0,rl:19,pr:0,br:0,be:79},
-  {name:"КЦД-1-10",bs:37,fm:5,vz:0,rl:25,pr:0,br:0,be:17},
-  {name:"КЦД-1-15",bs:88,fm:0,vz:0,rl:53,pr:0,br:0,be:35},
-  {name:"КЦД-1-20",bs:62,fm:0,vz:0,rl:5,pr:0,br:0,be:57},
-  {name:"3К3-100",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"Г-10-30",bs:13,fm:0,vz:0,rl:0,pr:0,br:0,be:13},
-  {name:"Г-12-30",bs:20,fm:0,vz:0,rl:0,pr:0,br:0,be:20},
-  {name:"Г-15-30",bs:2,fm:0,vz:0,rl:0,pr:0,br:0,be:2},
-  {name:"КС-10-9",bs:34,fm:89,vz:8,rl:97,pr:0,br:0,be:34},
-  {name:"КС-10-6",bs:5,fm:8,vz:0,rl:6,pr:0,br:0,be:7},
-  {name:"КС-10-3",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"КС-15-9",bs:16,fm:110,vz:0,rl:76,pr:0,br:0,be:50},
-  {name:"КС-15-6",bs:2,fm:5,vz:0,rl:5,pr:0,br:0,be:2},
-  {name:"КС-20-9",bs:18,fm:33,vz:0,rl:41,pr:0,br:0,be:10},
-  {name:"КС-20-6",bs:2,fm:4,vz:0,rl:3,pr:0,br:0,be:3},
-  {name:"3К8-100 (1,5дор)",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"люк",bs:2,fm:0,vz:0,rl:0,pr:0,br:0,be:2},
-  {name:"ККС-2",bs:37,fm:0,vz:0,rl:30,pr:0,br:0,be:7},
-  {name:"ККС-3",bs:4,fm:4,vz:0,rl:6,pr:0,br:0,be:2},
-  {name:"ККС-4",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"Л1* лоток",bs:8,fm:0,vz:0,rl:0,pr:0,br:0,be:8},
-  {name:"ЛТ-1А",bs:84,fm:0,vz:0,rl:10,pr:0,br:0,be:74},
-  {name:"Л-2-2",bs:31,fm:52,vz:0,rl:50,pr:0,br:0,be:33},
-  {name:"Л-3-2",bs:31,fm:64,vz:0,rl:34,pr:0,br:0,be:61},
-  {name:"Л-4-8",bs:39,fm:0,vz:0,rl:3,pr:0,br:0,be:36},
-  {name:"Л-4-8*",bs:19,fm:0,vz:0,rl:0,pr:0,br:0,be:19},
-  {name:"Л-5-8",bs:8,fm:0,vz:0,rl:0,pr:0,br:0,be:8},
-  {name:"Л-5-8*",bs:2,fm:0,vz:0,rl:0,pr:0,br:0,be:2},
-  {name:"Л-6-8",bs:23,fm:0,vz:0,rl:0,pr:0,br:0,be:23},
-  {name:"Л-6-8*",bs:4,fm:0,vz:0,rl:0,pr:0,br:0,be:4},
-  {name:"Л-7-8",bs:5,fm:0,vz:0,rl:0,pr:0,br:0,be:5},
-  {name:"Л-7-8*",bs:21,fm:0,vz:0,rl:0,pr:0,br:0,be:21},
-  {name:"Л-10-8",bs:6,fm:0,vz:0,rl:0,pr:0,br:0,be:6},
-  {name:"Л-10-8*",bs:10,fm:0,vz:0,rl:0,pr:0,br:0,be:10},
-  {name:"Л-11-8",bs:2,fm:0,vz:0,rl:0,pr:0,br:0,be:2},
-  {name:"Л-11-8*",bs:67,fm:0,vz:0,rl:0,pr:0,br:0,be:67},
-  {name:"Л-14-8",bs:5,fm:0,vz:0,rl:0,pr:0,br:0,be:5},
-  {name:"Л-14-8*",bs:54,fm:0,vz:0,rl:0,pr:0,br:0,be:54},
-  {name:"Л-15-8",bs:16,fm:0,vz:0,rl:0,pr:0,br:0,be:16},
-  {name:"Л-15-8*",bs:100,fm:104,vz:0,rl:160,pr:0,br:0,be:44},
-  {name:"Л-25-8",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"Л-29-8",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"Л 16-8*",bs:97,fm:24,vz:0,rl:0,pr:0,br:0,be:121},
-  {name:"Л-34-8",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"Л-27-8",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"П-5-8",bs:237,fm:0,vz:0,rl:20,pr:0,br:0,be:217},
-  {name:"П 8-8*",bs:35,fm:0,vz:0,rl:0,pr:0,br:0,be:35},
-  {name:"П-8-8",bs:122,fm:0,vz:0,rl:0,pr:0,br:0,be:122},
-  {name:"П-11-8",bs:49,fm:0,vz:0,rl:0,pr:0,br:0,be:49},
-  {name:"П-15-8",bs:232,fm:111,vz:0,rl:112,pr:0,br:0,be:231},
-  {name:"П-1",bs:41,fm:0,vz:0,rl:24,pr:0,br:0,be:17},
-  {name:"П-60-45",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"П-60-90",bs:80,fm:0,vz:0,rl:0,pr:0,br:0,be:80},
-  {name:"П-50-50",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ПТ-1 (крышка для ЛТ 1А)",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"Т-40",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ТР 60-40",bs:36,fm:0,vz:0,rl:0,pr:0,br:0,be:36},
-  {name:"ТР 80-40",bs:146,fm:0,vz:0,rl:0,pr:0,br:0,be:146},
-  {name:"ТР-100",bs:38,fm:0,vz:0,rl:15,pr:0,br:0,be:23},
-  {name:"ТР-140",bs:4,fm:6,vz:0,rl:6,pr:0,br:0,be:4},
-  {name:"ЛР-4",bs:7,fm:0,vz:0,rl:0,pr:0,br:0,be:7},
-  {name:"ЛР-6",bs:1,fm:0,vz:0,rl:0,pr:0,br:0,be:1},
-  {name:"БРП 62-8-3",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ПО-25-20-15",bs:49,fm:0,vz:0,rl:0,pr:0,br:0,be:49},
-  {name:"ПК 18-10",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ПК-19-12",bs:5,fm:0,vz:0,rl:0,pr:0,br:0,be:5},
-  {name:"ПК-20-10",bs:15,fm:0,vz:0,rl:1,pr:0,br:0,be:14},
-  {name:"ПК-20-12",bs:22,fm:0,vz:0,rl:6,pr:0,br:0,be:16},
-  {name:"ПК-21-10",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ПК-21-12",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ПК-22-12",bs:12,fm:0,vz:0,rl:0,pr:0,br:0,be:12},
-  {name:"ПК 22-10",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ПК-23-12",bs:35,fm:0,vz:0,rl:6,pr:0,br:0,be:29},
-  {name:"ПК-23-10",bs:5,fm:0,vz:0,rl:5,pr:0,br:0,be:0},
-  {name:"ПК-24-12",bs:0,fm:10,vz:0,rl:4,pr:0,br:0,be:6},
-  {name:"ПК-24-10",bs:31,fm:0,vz:0,rl:5,pr:0,br:0,be:26},
-  {name:"ПК-25-12",bs:39,fm:0,vz:0,rl:1,pr:0,br:0,be:38},
-  {name:"ПК-25-10",bs:23,fm:0,vz:0,rl:4,pr:0,br:0,be:19},
-  {name:"ПК-26-12",bs:17,fm:3,vz:0,rl:7,pr:0,br:0,be:13},
-  {name:"ПК-26-10",bs:12,fm:2,vz:0,rl:2,pr:0,br:0,be:12},
-  {name:"ПК-27-12",bs:11,fm:0,vz:0,rl:3,pr:0,br:0,be:8},
-  {name:"ПК-27-10",bs:1,fm:0,vz:0,rl:1,pr:0,br:0,be:0},
-  {name:"ПК-28-12",bs:126,fm:0,vz:0,rl:44,pr:0,br:0,be:82},
-  {name:"ПК-28-10",bs:70,fm:0,vz:0,rl:47,pr:0,br:0,be:23},
-  {name:"ПК-29-12",bs:110,fm:0,vz:0,rl:33,pr:0,br:0,be:77},
-  {name:"ПК-29-10",bs:103,fm:0,vz:0,rl:22,pr:0,br:0,be:81},
-  {name:"ПК-30-12",bs:84,fm:4,vz:0,rl:5,pr:0,br:0,be:83},
-  {name:"ПК 30-10",bs:46,fm:0,vz:0,rl:5,pr:0,br:0,be:41},
-  {name:"ПК-31-12",bs:77,fm:1,vz:0,rl:2,pr:0,br:0,be:76},
-  {name:"ПК-31-10",bs:13,fm:0,vz:0,rl:3,pr:0,br:0,be:10},
-  {name:"ПК-32-12",bs:78,fm:0,vz:0,rl:7,pr:0,br:0,be:71},
-  {name:"ПК-32-10",bs:13,fm:0,vz:0,rl:0,pr:0,br:0,be:13},
-  {name:"ПК-33-12",bs:40,fm:5,vz:0,rl:21,pr:0,br:0,be:24},
-  {name:"ПК-33-10",bs:19,fm:0,vz:0,rl:4,pr:0,br:0,be:15},
-  {name:"ПК-34-12",bs:32,fm:5,vz:0,rl:23,pr:0,br:0,be:14},
-  {name:"ПК-34-10",bs:25,fm:0,vz:0,rl:15,pr:0,br:0,be:10},
-  {name:"ПК-35-12",bs:112,fm:0,vz:0,rl:38,pr:0,br:0,be:74},
-  {name:"ПК-35-10",bs:30,fm:0,vz:0,rl:30,pr:0,br:0,be:0},
-  {name:"ПК-36-12",bs:112,fm:10,vz:0,rl:12,pr:0,br:0,be:110},
-  {name:"ПК-36-10",bs:26,fm:0,vz:0,rl:18,pr:0,br:0,be:8},
-  {name:"ПК-37-12",bs:15,fm:29,vz:0,rl:23,pr:0,br:0,be:21},
-  {name:"ПК-37-10",bs:17,fm:2,vz:0,rl:18,pr:0,br:0,be:1},
-  {name:"ПК-38-12",bs:5,fm:72,vz:0,rl:18,pr:0,br:0,be:59},
-  {name:"ПК-38-10",bs:17,fm:8,vz:0,rl:23,pr:0,br:0,be:2},
-  {name:"ПК-39-12",bs:113,fm:0,vz:0,rl:69,pr:0,br:0,be:44},
-  {name:"ПК-39-10",bs:16,fm:1,vz:0,rl:17,pr:0,br:0,be:0},
-  {name:"ПК 40-12",bs:159,fm:0,vz:0,rl:37,pr:0,br:0,be:122},
-  {name:"ПК 40-10",bs:32,fm:0,vz:0,rl:26,pr:0,br:0,be:6},
-  {name:"ПК-41-12",bs:195,fm:0,vz:0,rl:65,pr:0,br:0,be:130},
-  {name:"ПК-41-10",bs:60,fm:0,vz:0,rl:35,pr:0,br:0,be:25},
-  {name:"ПК-42-12",bs:20,fm:44,vz:0,rl:30,pr:0,br:0,be:34},
-  {name:"ПК-42-10",bs:18,fm:2,vz:0,rl:19,pr:0,br:0,be:1},
-  {name:"ПК-43-12",bs:193,fm:2,vz:0,rl:151,pr:0,br:0,be:44},
-  {name:"ПК-43-10",bs:0,fm:38,vz:0,rl:31,pr:0,br:0,be:7},
-  {name:"ПК-44-12",bs:64,fm:14,vz:0,rl:51,pr:0,br:0,be:27},
-  {name:"ПК-44-10",bs:40,fm:26,vz:0,rl:62,pr:0,br:0,be:4},
-  {name:"ПК-45-12",bs:32,fm:55,vz:0,rl:48,pr:0,br:0,be:39},
-  {name:"ПК-45-10",bs:63,fm:0,vz:0,rl:25,pr:0,br:0,be:38},
-  {name:"ПК-46-12",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ПК-46-10",bs:1,fm:0,vz:0,rl:1,pr:0,br:0,be:0},
-  {name:"ПК-47-12",bs:111,fm:2,vz:0,rl:57,pr:0,br:0,be:56},
-  {name:"ПК-47-10",bs:16,fm:18,vz:0,rl:21,pr:0,br:0,be:13},
-  {name:"ПК-48-10",bs:55,fm:0,vz:0,rl:13,pr:0,br:0,be:42},
-  {name:"ПК-48-12",bs:35,fm:0,vz:0,rl:20,pr:0,br:0,be:15},
-  {name:"ПК-49-12",bs:39,fm:0,vz:0,rl:24,pr:0,br:0,be:15},
-  {name:"ПК-49-10",bs:41,fm:0,vz:0,rl:6,pr:0,br:0,be:35},
-  {name:"ПК-50-12",bs:14,fm:0,vz:0,rl:11,pr:0,br:0,be:3},
-  {name:"ПК-51-12",bs:4,fm:0,vz:0,rl:4,pr:0,br:0,be:0},
-  {name:"ПК-50-10",bs:41,fm:0,vz:0,rl:6,pr:0,br:0,be:35},
-  {name:"ПК-51-10",bs:33,fm:6,vz:0,rl:33,pr:0,br:0,be:6},
-  {name:"ПК-52-12",bs:6,fm:0,vz:7,rl:12,pr:0,br:0,be:1},
-  {name:"ПК-53-12",bs:8,fm:9,vz:0,rl:17,pr:0,br:0,be:0},
-  {name:"ПК-52-10",bs:22,fm:0,vz:0,rl:4,pr:0,br:0,be:18},
-  {name:"ПК-53-10",bs:22,fm:0,vz:0,rl:15,pr:0,br:0,be:7},
-  {name:"ПК-54-12",bs:26,fm:15,vz:0,rl:38,pr:0,br:0,be:3},
-  {name:"ПК-54-10",bs:34,fm:0,vz:0,rl:2,pr:0,br:0,be:32},
-  {name:"ПК-55-12",bs:20,fm:0,vz:0,rl:0,pr:0,br:0,be:20},
-  {name:"ПК-55-10",bs:6,fm:5,vz:0,rl:0,pr:0,br:0,be:11},
-  {name:"ПК-56-12",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ПК-56-10",bs:35,fm:0,vz:0,rl:8,pr:0,br:0,be:27},
-  {name:"ПК-57-12",bs:16,fm:19,vz:0,rl:10,pr:0,br:0,be:25},
-  {name:"ПК-57-10",bs:36,fm:3,vz:0,rl:4,pr:0,br:0,be:35},
-  {name:"ПК-58-12",bs:1,fm:0,vz:0,rl:0,pr:0,br:0,be:1},
-  {name:"ПК-58-10",bs:2,fm:0,vz:0,rl:0,pr:0,br:0,be:2},
-  {name:"ПК-59-12",bs:82,fm:0,vz:0,rl:52,pr:0,br:0,be:30},
-  {name:"ПК-59-10",bs:77,fm:16,vz:0,rl:35,pr:0,br:0,be:58},
-  {name:"ПК-60-12",bs:63,fm:0,vz:0,rl:30,pr:0,br:0,be:33},
-  {name:"ПК-60-10",bs:33,fm:0,vz:0,rl:3,pr:0,br:0,be:30},
-  {name:"ПК-61-12",bs:46,fm:0,vz:0,rl:2,pr:0,br:0,be:44},
-  {name:"ПК-61-10",bs:20,fm:1,vz:0,rl:10,pr:0,br:0,be:11},
-  {name:"ПК-62-12",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ПК-62-10",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ПК-63-12",bs:8,fm:40,vz:0,rl:36,pr:0,br:0,be:12},
-  {name:"ПК-63-10",bs:41,fm:0,vz:0,rl:35,pr:0,br:0,be:6},
-  {name:"ПК-56-10-8Н",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ПК-54-10-8Н",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ПК-56-12-8Н",bs:2,fm:0,vz:0,rl:0,pr:0,br:0,be:2},
-  {name:"ПК-57-12-8Н",bs:59,fm:9,vz:0,rl:0,pr:0,br:0,be:68},
-  {name:"ПК-59-12-8Н",bs:118,fm:36,vz:0,rl:135,pr:0,br:0,be:19},
-  {name:"ПК-59-10-8Н",bs:78,fm:39,vz:0,rl:92,pr:0,br:0,be:25},
-  {name:"ПК-63-12-8Н",bs:19,fm:0,vz:0,rl:6,pr:0,br:0,be:13},
-  {name:"ПК-63-10-8Н",bs:5,fm:0,vz:0,rl:4,pr:0,br:0,be:1},
-  {name:"3К4-100",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"СТК-5",bs:4,fm:0,vz:0,rl:0,pr:0,br:0,be:4},
-  {name:"СТК-7",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ПН-15",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ЛБ-5",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"БПК3.210",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"Н1.302",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"П1.95",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"П1.240",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"СТ1-150",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"БЛ1.201",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"П2.142",bs:8,fm:0,vz:0,rl:0,pr:0,br:0,be:8},
-  {name:"ПК 26-10",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ПС-1* (склеп)",bs:23,fm:0,vz:0,rl:0,pr:0,br:0,be:23},
-  {name:"П2.210",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"СТ-7 п",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"СТ-7л",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ППТ",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"П1-190",bs:22,fm:0,vz:0,rl:0,pr:0,br:0,be:22},
-  {name:"ПК 54-12-8н",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ПК 61-10-8н",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ПК 61-12-8н",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ПК 30-12",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ПК 19-10",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ПН-10",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ПК 28-12",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"1П 35*28*30",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"цвет 1-1",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ПО-25-25-15",bs:50,fm:0,vz:0,rl:0,pr:0,br:0,be:50},
-  {name:"БСПО",bs:30,fm:0,vz:0,rl:0,pr:0,br:0,be:30},
-  {name:"ПТ-30",bs:152,fm:0,vz:0,rl:0,pr:0,br:0,be:152},
-  {name:"С-11",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"С-7,5",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ЖБС-1",bs:74,fm:0,vz:0,rl:0,pr:0,br:0,be:74},
-  {name:"цветочница",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"цвет 1,1-1,4-58",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"БО-1",bs:2,fm:0,vz:0,rl:0,pr:0,br:0,be:2},
-  {name:"БО-4",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"БО-4*",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"БО-2",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ЛТ-1А*",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"Б1-18-3-45 Балка мост.",bs:1,fm:0,vz:0,rl:0,pr:0,br:0,be:1},
-  {name:"Б1-24-3 Балка мост.",bs:3,fm:0,vz:0,rl:0,pr:0,br:0,be:3},
-  {name:"П1.660",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"СВ 95 (столб)",bs:9,fm:0,vz:0,rl:0,pr:0,br:0,be:9},
-  {name:"СВ 105 (столб)",bs:2,fm:0,vz:0,rl:0,pr:0,br:0,be:2},
-  {name:"СВ 110 (столб)",bs:13,fm:0,vz:0,rl:0,pr:0,br:0,be:13},
-  {name:"ПК 400.124.25 ТА 500-45 Л",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ПК 400.98.25 ТА",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"МП-4",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ЗК 9-100",bs:17,fm:0,vz:0,rl:0,pr:0,br:0,be:17},
-  {name:"П 1 (4,4*1,2*0,3)",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"П2.176",bs:1,fm:0,vz:0,rl:0,pr:0,br:0,be:1},
-  {name:"БО 30.6.8.",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"Парапед дорожный(будиль)",bs:9,fm:0,vz:0,rl:0,pr:0,br:0,be:9},
-  {name:"ЗП 20.100",bs:347,fm:43,vz:0,rl:0,pr:0,br:0,be:390},
-  {name:"ПМ-7",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ПМК-7",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ФБС 12-4-6",bs:192,fm:27,vz:0,rl:8,pr:0,br:0,be:211},
-  {name:"ФБС 24-4-6",bs:386,fm:23,vz:0,rl:117,pr:0,br:0,be:292},
-  {name:"БР-100(дор.бордюр)",bs:1723,fm:0,vz:0,rl:0,pr:0,br:0,be:1723},
-  {name:"КБУ(тротуар.бордюр)",bs:13,fm:432,vz:0,rl:350,pr:0,br:0,be:95},
-  {name:"ФБС-24-5-6",bs:29,fm:0,vz:0,rl:0,pr:0,br:0,be:29},
-  {name:"ФБС-12-5-6",bs:50,fm:0,vz:0,rl:0,pr:0,br:0,be:50},
-  {name:"ОБ (ограж.блок)",bs:21,fm:0,vz:0,rl:0,pr:0,br:0,be:21},
-  {name:"БС-1",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"Б-5 (спец.заказ)",bs:14,fm:0,vz:0,rl:0,pr:0,br:0,be:14},
-  {name:"брусок бол",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"кирпичи",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ФБС 08-04-6",bs:21,fm:0,vz:0,rl:0,pr:0,br:0,be:21},
-  {name:"ФБС-06-4-6",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"У-1",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ФБС-08-5-6",bs:16,fm:0,vz:0,rl:0,pr:0,br:0,be:16},
-  {name:"ФБС-02.4-6",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ФБС-18.4.6",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"ФБС-12-5а",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"Блок Б-2 (спец)",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"Блок Б-3 (спец)",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"подст п/цве",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"БР-1,5-2,0",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"БР-1,-2,0",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"Б-1",bs:3,fm:0,vz:0,rl:0,pr:0,br:0,be:3},
-  {name:"Б-4",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"Б-3",bs:14,fm:0,vz:0,rl:0,pr:0,br:0,be:14},
-  {name:"Б-6",bs:9,fm:0,vz:0,rl:0,pr:0,br:0,be:9},
-  {name:"Б-2",bs:5,fm:0,vz:0,rl:0,pr:0,br:0,be:5},
-  {name:"Б-7",bs:0,fm:0,vz:0,rl:0,pr:0,br:0,be:0},
-  {name:"А6К7",bs:402,fm:540,vz:0,rl:720,pr:0,br:0,be:222}
-];
+const MAY_DATA = []; // v5.0: старые данные мая 2026 больше не нужны
 
 // ═══════════════════════════════════════════════════════════
 // STATE
@@ -889,8 +401,16 @@ let balStartEdits={}, balStartFilter='';
 // ═══════════════════════════════════════════════════════════
 function escapeHtml(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML;}
 function generateId(){if(typeof crypto!=='undefined'&&crypto.randomUUID)return crypto.randomUUID();return Date.now().toString(36)+Math.random().toString(36).slice(2);}
-function ni(id){const v=parseInt(document.getElementById(id).value);return isNaN(v)?0:Math.max(0,v);}
-function today(){return new Date().toISOString().slice(0,10);}
+function ni(id){const v=qn(document.getElementById(id).value);return isNaN(v)?0:Math.max(0,v);}
+function today(){const n=new Date();return `${n.getFullYear()}-${pad(n.getMonth()+1)}-${pad(n.getDate())}`;}
+// v5.1: месяцы по названию («Ноябрь 2025») → диапазон дат
+const M_NAMES=['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+const M_TITLES=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+function parseMonthName(name){const m=String(name||'').trim().toLowerCase().match(/^([а-яё]+)\s+(\d{4})$/);if(!m)return null;const i=M_NAMES.indexOf(m[1]);return i<0?null:{y:+m[2],m:i+1};}
+function monthRangeById(id){const mo=months.find(x=>x.id===id);const p=mo&&parseMonthName(mo.name);if(!p)return null;const last=new Date(p.y,p.m,0).getDate();return {from:`${p.y}-${pad(p.m)}-01`,to:`${p.y}-${pad(p.m)}-${pad(last)}`,name:mo.name};}
+function defaultEntryDate(){const r=monthRangeById(curMonthId);const t=today();if(!r)return t;return (t>=r.from&&t<=r.to)?t:r.from;}
+function dateOutOfMonth(date){const r=monthRangeById(curMonthId);if(!r||!date)return '';if(date<r.from||date>r.to)return `Дата ${fmtDate(date)} не входит в месяц «${r.name}». Выберите дату с ${fmtDate(r.from)} по ${fmtDate(r.to)} или переключите месяц.`;return '';}
+function nextMonthName(name){const p=parseMonthName(name);if(!p)return '';const m=p.m%12+1,y=p.m===12?p.y+1:p.y;return M_TITLES[m-1]+' '+y;}
 function nowStamp(){const n=new Date();return `${pad(n.getDate())}.${pad(n.getMonth()+1)}.${n.getFullYear()}_${pad(n.getHours())}-${pad(n.getMinutes())}`;}
 function pad(n){return String(n).padStart(2,'0');}
 function fmtDate(s){if(!s)return '';const[y,m,d]=s.split('-');return `${d} ${['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'][+m-1]} ${y}`;}
@@ -936,9 +456,9 @@ async function init(){
   try{
     months=await sbGet('months','order=created_at.asc');
     if(!months.length){
-      // First run: seed May 2026 data from Excel
-      await seedMayData();
-      months=await sbGet('months','order=created_at.asc');
+      setConnStatus('ok');
+      showToast('В базе нет ни одного месяца. Первый месяц создаётся администратором.',true);
+      return;
     }
     curMonthId=months[months.length-1].id;
     buildMonthSelect();
@@ -975,8 +495,8 @@ async function seedMayData(){
 
 async function loadMonthData(){
   const [bs, j] = await Promise.all([
-    sbGet('bal_start',`month_id=eq.${curMonthId}`),
-    sbGet('journal',`month_id=eq.${curMonthId}&order=date.asc`)
+    sbGet('bal_start',`month_id=eq.${curMonthId}&order=id.asc`),
+    sbGet('journal',`month_id=eq.${curMonthId}&order=date.asc,id.asc`)
   ]);
   balStart={};
   bs.forEach(r=>{ balStart[r.product]=r.balance; });
@@ -986,7 +506,10 @@ async function loadMonthData(){
   const base=[...PRODUCTS];
   const inDb=new Set([...Object.keys(balStart),...journal.map(r=>r.product)]);
   inDb.forEach(n=>{ if(!base.includes(n)) base.push(n); });
+  base.sort((a,b)=>a.localeCompare(b,'ru',{numeric:true,sensitivity:'base'}));
   productOrder=base;
+  const ed=document.getElementById('entryDate');
+  if(ed){const r=monthRangeById(curMonthId);if(r){ed.min=r.from;ed.max=r.to;}else{ed.removeAttribute('min');ed.removeAttribute('max');}if(!ed.value||dateOutOfMonth(ed.value))ed.value=defaultEntryDate();}
   renderTable();
   updateStats();
 }
@@ -1036,6 +559,7 @@ function renderTable(){
     // Always accumulate full totals
     ts+=bs;tf+=a.formovka;tv+=a.vozvrat;tprib+=(a.pribilo||0);tr+=a.realizaciya;tp+=a.peremeshenie;tb+=a.brak;te+=end;
     if(fl&&!name.toLowerCase().includes(fl))return;
+    if(negOnly&&end>=0)return;
     // Accumulate filtered totals and render row
     n++;
     fs+=bs;ff+=a.formovka;fv+=a.vozvrat;fprib+=(a.pribilo||0);fr+=a.realizaciya;fp+=a.peremeshenie;fb+=a.brak;fe+=end;
@@ -1051,7 +575,7 @@ function renderTable(){
     body.appendChild(row);
   });
   // Footer: show filtered totals when searching, all totals otherwise
-  const showF=fl; // use filtered totals when filter is active
+  const showF=fl||negOnly; // use filtered totals when filter is active
   const lbl=showF
     ?`ИТОГО (найдено: ${n} из ${productOrder.length}):`
     :`ИТОГО (все ${productOrder.length} позиций):`;
@@ -1065,12 +589,13 @@ function renderTable(){
 
 function updateStats(){
   const agg=getAggregated();
-  let ts=0,tf=0,tv=0,tprib=0,tr=0,te=0;
+  let ts=0,tf=0,tv=0,tprib=0,tr=0,te=0,neg=0;
   productOrder.forEach(name=>{
     const bs=balStart[name]||0;
     const a=agg[name]||{formovka:0,vozvrat:0,realizaciya:0,peremeshenie:0,brak:0};
     ts+=bs;tf+=a.formovka;tr+=a.realizaciya;
-    te+=bs+a.formovka+a.vozvrat+(a.pribilo||0)-a.realizaciya-a.peremeshenie-a.brak;
+    const e=bs+a.formovka+a.vozvrat+(a.pribilo||0)-a.realizaciya-a.peremeshenie-a.brak;
+    te+=e; if(e<0)neg++;
   });
   const days=[...new Set(journal.map(r=>r.date))].length;
   document.getElementById('statsBar').innerHTML=`
@@ -1079,10 +604,13 @@ function updateStats(){
     <div class="stat"><div class="stat-label">Реализовано</div><div class="stat-val">${tr.toLocaleString()}</div></div>
     <div class="stat"><div class="stat-label">Остаток на конец</div><div class="stat-val">${te.toLocaleString()}</div></div>
     <div class="stat"><div class="stat-label">Дней с записями</div><div class="stat-val">${days}</div></div>
-    <div class="stat"><div class="stat-label">Позиций</div><div class="stat-val">${productOrder.length}</div></div>`;
+    <div class="stat"><div class="stat-label">Позиций</div><div class="stat-val">${productOrder.length}</div></div>
+    <div class="stat" style="cursor:pointer" title="Показать только изделия в минусе" onclick="toggleNegOnly()"><div class="stat-label">В минусе${negOnly?' (фильтр вкл.)':''}</div><div class="stat-val" style="color:${neg?'#b03030':'#999'}">${neg}</div></div>`;
 }
 
 function filterTable(v){filterText=v;renderTable();}
+let negOnly=false;
+function toggleNegOnly(){negOnly=!negOnly;renderTable();updateStats();}
 
 // ═══════════════════════════════════════════════════════════
 // ENTRY FORM
@@ -1091,7 +619,9 @@ function toggleEntryForm(){
   const f=document.getElementById('entryForm');
   f.classList.toggle('show');
   if(f.classList.contains('show')){
-    document.getElementById('entryDate').value=today();
+    const ed=document.getElementById('entryDate');const r=monthRangeById(curMonthId);
+    if(!ed.value||dateOutOfMonth(ed.value))ed.value=defaultEntryDate();
+    if(r){ed.min=r.from;ed.max=r.to;}
     document.getElementById('entrySearch').focus();
   }
 }
@@ -1127,16 +657,16 @@ async function applyEntry(){
   if(!selectedEntryProduct){showToast('Выберите продукцию из списка',true);return;}
   const date=document.getElementById('entryDate').value;
   if(!date){showToast('Укажите дату',true);return;}
+  {const bad=dateOutOfMonth(date);if(bad){showToast(bad,true);return;}}
   const fm=ni('fFormovka'),vz=ni('fVozvrat'),pb=ni('fPribilo'),rl=ni('fRealizaciya'),pr=ni('fPeremeshenie'),br=ni('fBrak');
   if(fm+vz+pb+rl+pr+br===0){showToast('Введите хотя бы одно значение',true);return;}
+  if(badFraction(selectedEntryProduct,[fm,vz,pb,rl,pr,br])){showToast(fractionMsg(selectedEntryProduct),true);return;}
 
   // Проверка: после этой записи остаток не должен уйти в минус
   const currentEnd=calcEnd(selectedEntryProduct,getAggregated());
   const newEnd=currentEnd+fm+vz+pb-rl-pr-br;
-  if(newEnd<0){
-    showToast(`❌ Остаток уйдёт в минус (${newEnd} шт.). Проверьте введённые цифры.`,true);
-    return;
-  }
+  // v5.0: минус разрешён без вопросов, просто предупреждаем (видно красным в таблице)
+  if(newEnd<0) setTimeout(()=>showToast(`⚠️ «${selectedEntryProduct}» в минусе: ${newEnd} шт.`,true),1800);
 
   setBtnLoading('applyBtn',true,'✅ Применить');
   try{
@@ -1144,10 +674,11 @@ async function applyEntry(){
       month_id:curMonthId,date,product:selectedEntryProduct,
       formovka:fm,vozvrat:vz,pribilo:pb,realizaciya:rl,peremeshenie:pr,brak:br
     }]);
-    journal.push(res[0]);
+    journal.push(normRow(res[0]));
     renderTable();updateStats();
     showToast(`✅ Сохранено: ${selectedEntryProduct}`);
     clearEntry();
+    recalcChainFrom(curMonthId);
   }catch(e){showToast('Ошибка: '+e.message,true);}
   finally{setBtnLoading('applyBtn',false,'✅ Применить');}
 }
@@ -1175,7 +706,8 @@ async function addNewProduct(){
   if(!name){showToast('Введите название изделия',true);return;}
   const nameLower=name.toLowerCase();
   if(productOrder.some(p=>p.toLowerCase()===nameLower)){showToast(`"${name}" уже есть в списке`,true);return;}
-  const bal=Math.max(0,parseInt(document.getElementById('newProductBal').value)||0);
+  const bal=Math.max(0,qn(document.getElementById('newProductBal').value)||0);
+  if(badFraction(name,[bal])){showToast(fractionMsg(name),true);return;}
   setBtnLoading('addProdBtn',true,'✅ Добавить');
   try{
     await sbUpsert('bal_start',[{month_id:curMonthId,product:name,balance:bal}],'month_id,product');
@@ -1184,8 +716,49 @@ async function addNewProduct(){
     closeModal('addProductModal');
     renderTable();updateStats();
     showToast(`✅ Добавлено: ${name}`);
+    recalcChainFrom(curMonthId);
   }catch(e){showToast('Ошибка: '+e.message,true);}
   finally{setBtnLoading('addProdBtn',false,'✅ Добавить');}
+}
+
+// ═══════════════════════════════════════════════════════════
+// RENAME PRODUCT (v5.0): во всех месяцах, bal_start и journal
+// ═══════════════════════════════════════════════════════════
+function showRenameProductModal(){
+  const sel=document.getElementById('renOld');
+  sel.innerHTML=productOrder.map(n=>`<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+  const inp=document.getElementById('renNew');
+  inp.value=sel.value||'';
+  sel.onchange=()=>{inp.value=sel.value;};
+  openModal('renameProductModal');
+  setTimeout(()=>inp.focus(),100);
+}
+
+async function renameProduct(){
+  if(!isEditMode){showToast('Только просмотр — нет доступа',true);return;}
+  const oldN=document.getElementById('renOld').value;
+  const newN=document.getElementById('renNew').value.replace(/\s+/g,' ').trim();
+  if(!oldN){showToast('Выберите изделие',true);return;}
+  if(!newN){showToast('Введите новое название',true);return;}
+  if(newN===oldN){showToast('Название не изменилось',true);return;}
+  const enc=encodeURIComponent;
+  setBtnLoading('renBtn',true,'✅ Переименовать');
+  try{
+    const [e1,e2]=await Promise.all([
+      sbGet('bal_start',`select=id&product=eq.${enc(newN)}&limit=1`),
+      sbGet('journal',`select=id&product=eq.${enc(newN)}&limit=1`)
+    ]);
+    if(e1.length||e2.length){showToast(`«${newN}» уже есть в базе. Объединение двух изделий не поддерживается`,true);return;}
+    if(!confirm(`Переименовать во всех месяцах:\n«${oldN}»\n→ «${newN}»?`))return;
+    for(const t of ['bal_start','journal']){
+      const r=await fetch(`${SB_URL}/rest/v1/${t}?product=eq.${enc(oldN)}`,{method:'PATCH',headers:H,body:JSON.stringify({product:newN})});
+      if(!r.ok)throw new Error(t+': '+await r.text());
+    }
+    closeModal('renameProductModal');
+    await loadMonthData();
+    showToast(`✅ «${oldN}» → «${newN}»`);
+  }catch(e){showToast('Ошибка: '+e.message,true);}
+  finally{setBtnLoading('renBtn',false,'✅ Переименовать');}
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -1207,7 +780,7 @@ function filterBalStartList(val){
 
 function flushBalStartInputs(){
   document.querySelectorAll('#balStartList input[data-name]').forEach(inp=>{
-    const v=parseInt(inp.value);
+    const v=qn(inp.value);
     balStartEdits[inp.getAttribute('data-name')]=isNaN(v)?0:Math.max(0,v);
   });
 }
@@ -1226,8 +799,8 @@ function renderBalStartList(){
       <tr style="${i%2?'background:#f9fafb':''}">
         <td style="padding:5px 10px;border-bottom:1px solid #eee">${escapeHtml(name)}</td>
         <td style="padding:4px 8px;border-bottom:1px solid #eee;text-align:center">
-          <input type="number" data-name="${escapeHtml(name)}" value="${balStartEdits[name]||0}" min="0"
-            oninput="balStartEdits[this.getAttribute('data-name')]=Math.max(0,+this.value||0);updateBsTotal()"
+          <input type="text" inputmode="decimal" data-name="${escapeHtml(name)}" value="${balStartEdits[name]||0}" min="0"
+            oninput="balStartEdits[this.getAttribute('data-name')]=Math.max(0,qn(this.value)||0);updateBsTotal()"
             style="width:80px;padding:3px 6px;border:1px solid #ccc;border-radius:3px;text-align:center;font-size:12px">
         </td>
       </tr>`).join('')}
@@ -1244,6 +817,8 @@ function updateBsTotal(){
 async function saveBalStart(){
   if(!isEditMode){showToast('Только просмотр — нет доступа',true);return;}
   flushBalStartInputs();
+  const badBs=productOrder.filter(p=>badFraction(p,[balStartEdits[p]||0]));
+  if(badBs.length){showToast('Дробный остаток разрешён только для ККС. Проверьте: '+badBs.slice(0,5).join(', '),true);return;}
   setBtnLoading('saveBsBtn',true,'✅ Сохранить в базу');
   try{
     // Save ALL products including zeros so nothing disappears from the table
@@ -1255,16 +830,7 @@ async function saveBalStart(){
     const total=Object.values(balStartEdits).reduce((s,v)=>s+v,0);
     showToast(`✅ Остатки сохранены — итого: ${total.toLocaleString()} шт.`);
 
-    // Проверяем: есть ли следующий месяц после текущего (по порядку создания)?
-    const curIdx=months.findIndex(m=>m.id===curMonthId);
-    if(curIdx>=0 && curIdx<months.length-1){
-      const nextMonth=months[curIdx+1];
-      setTimeout(()=>{
-        if(confirm(`Месяц "${months[curIdx].name}" изменён.\n\nОбновить начальный остаток следующего месяца "${nextMonth.name}" этими новыми данными?\n\n⚠️ Если в "${nextMonth.name}" уже есть введённые записи, его текущий остаток на конец также изменится.`)){
-          updateNextMonthBalance(nextMonth.id);
-        }
-      },300);
-    }
+    recalcChainFrom(curMonthId);
   }catch(e){showToast('Ошибка: '+e.message,true);}
   finally{setBtnLoading('saveBsBtn',false,'✅ Сохранить в базу');}
 }
@@ -1283,12 +849,43 @@ async function updateNextMonthBalance(nextMonthId){
 }
 
 // ═══════════════════════════════════════════════════════════
+// v5.1: ПЕРЕСЧЁТ ЦЕПОЧКИ ВПЕРЁД
+// После любого изменения в месяце, который не последний, начальные остатки
+// всех следующих месяцев пересчитываются: начало = конец предыдущего.
+// ═══════════════════════════════════════════════════════════
+let chainBusy=false, chainAgain=false;
+async function recalcChainFrom(monthId){
+  const idx=months.findIndex(m=>m.id===monthId);
+  if(idx<0||idx>=months.length-1)return;
+  if(chainBusy){chainAgain=true;return;}
+  chainBusy=true;
+  try{
+    showToast(`⏳ Пересчёт остатков: ${months.slice(idx+1).map(m=>m.name).join(', ')}...`);
+    for(let i=idx;i<months.length-1;i++){
+      const [bs,j]=await Promise.all([
+        sbGet('bal_start',`month_id=eq.${months[i].id}&order=id.asc`),
+        sbGet('journal',`month_id=eq.${months[i].id}`)
+      ]);
+      const end={};
+      bs.forEach(r=>{end[r.product]=(end[r.product]||0)+(r.balance||0);});
+      j.forEach(r=>{end[r.product]=(end[r.product]||0)+r.formovka+r.vozvrat+(r.pribilo||0)-r.realizaciya-r.peremeshenie-r.brak;});
+      const rows=Object.entries(end).map(([product,balance])=>({month_id:months[i+1].id,product,balance:Math.round(balance*1000)/1000}));
+      if(rows.length)await sbUpsert('bal_start',rows,'month_id,product');
+    }
+    showToast(`✅ Остатки следующих месяцев пересчитаны (до «${months[months.length-1].name}»)`);
+  }catch(e){showToast('Ошибка пересчёта следующих месяцев: '+e.message,true);}
+  finally{
+    chainBusy=false;
+    if(chainAgain){chainAgain=false;await recalcChainFrom(monthId);}
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
 // NEW MONTH
 // ═══════════════════════════════════════════════════════════
 function showNewMonthModal(){
-  const mNames=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
-  const now=new Date();const ni=(now.getMonth()+1)%12;
-  document.getElementById('newMonthName').value=mNames[ni]+' '+(ni===0?now.getFullYear()+1:now.getFullYear());
+  const last=months[months.length-1];
+  document.getElementById('newMonthName').value=last?nextMonthName(last.name):'';
   openModal('newMonthModal');
 }
 
@@ -1296,13 +893,19 @@ async function createNewMonth(){
   if(!isEditMode){showToast('Только просмотр — нет доступа',true);return;}
   const name=document.getElementById('newMonthName').value.trim();
   if(!name){showToast('Введите название',true);return;}
+  if(months.some(m=>m.name.trim().toLowerCase()===name.toLowerCase())){showToast(`Месяц "${name}" уже существует`,true);return;}
+  {const lastM=months[months.length-1];const exp=lastM&&nextMonthName(lastM.name);
+   if(exp&&name.toLowerCase()!==exp.toLowerCase()){showToast(`Следующим может быть только «${exp}» (после «${lastM.name}»)`,true);return;}}
   setBtnLoading('createMonthBtn',true,'Создать');
+  let newId=null;
   try{
+    // Всегда считаем от ПОСЛЕДНЕГО месяца и по свежим данным из базы
+    const last=months[months.length-1];
+    if(curMonthId!==last.id){curMonthId=last.id;buildMonthSelect();}
+    await loadMonthData();
     const agg=getAggregated();
     const res=await sbPost('months',{name});
-    const newId=res[0].id;
-    // Save end balances as new start balances (only non-zero)
-    // Save ALL products so zero-balance items remain visible in new month
+    newId=res[0].id;
     const rows=productOrder.map(p=>({month_id:newId,product:p,balance:calcEnd(p,agg)}));
     await sbPost('bal_start',rows);
     months.push(res[0]);
@@ -1310,8 +913,12 @@ async function createNewMonth(){
     buildMonthSelect();
     await loadMonthData();
     closeModal('newMonthModal');
-    showToast(`Месяц "${name}" создан`);
-  }catch(e){showToast('Ошибка: '+e.message,true);}
+    showToast(`Месяц "${name}" создан от конца "${last.name}"`);
+  }catch(e){
+    // откат: не оставляем пустой месяц без остатков
+    if(newId){try{await fetch(`${SB_URL}/rest/v1/bal_start?month_id=eq.${newId}`,{method:'DELETE',headers:H});await sbDelete('months',newId);}catch(_){}}
+    showToast('Ошибка: '+e.message,true);
+  }
   finally{setBtnLoading('createMonthBtn',false,'Создать');}
 }
 
@@ -1401,15 +1008,15 @@ function openEditJournal(id){
     <div style="font-size:13px;font-weight:600;color:#1a3a5c;margin-bottom:8px">${escapeHtml(rec.product)}</div>
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
       <label style="font-size:12px;font-weight:600;color:#444;min-width:80px">Дата:</label>
-      <input type="date" id="ej_date" value="${rec.date}" style="font-size:13px;padding:5px 8px;border:1px solid #ccc;border-radius:4px">
+      <input type="date" id="ej_date" value="${rec.date}" ${(()=>{const r=monthRangeById(curMonthId);return r?`min="${r.from}" max="${r.to}"`:'';})()} style="font-size:13px;padding:5px 8px;border:1px solid #ccc;border-radius:4px">
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-      <div><label style="display:block;font-size:11px;color:#666;margin-bottom:3px;font-weight:600">Формовка</label><input type="number" id="ej_fm" value="${rec.formovka}" min="0" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:13px"></div>
-      <div><label style="display:block;font-size:11px;color:#666;margin-bottom:3px;font-weight:600">Возврат</label><input type="number" id="ej_vz" value="${rec.vozvrat}" min="0" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:13px"></div>
-      <div><label style="display:block;font-size:11px;color:#666;margin-bottom:3px;font-weight:600">Из Канта</label><input type="number" id="ej_pb" value="${rec.pribilo||0}" min="0" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:13px"></div>
-      <div><label style="display:block;font-size:11px;color:#666;margin-bottom:3px;font-weight:600">Реализация</label><input type="number" id="ej_rl" value="${rec.realizaciya}" min="0" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:13px"></div>
-      <div><label style="display:block;font-size:11px;color:#666;margin-bottom:3px;font-weight:600">Перемещение</label><input type="number" id="ej_pr" value="${rec.peremeshenie}" min="0" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:13px"></div>
-      <div><label style="display:block;font-size:11px;color:#666;margin-bottom:3px;font-weight:600">В брак</label><input type="number" id="ej_br" value="${rec.brak}" min="0" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:13px"></div>
+      <div><label style="display:block;font-size:11px;color:#666;margin-bottom:3px;font-weight:600">Формовка</label><input type="text" inputmode="decimal" id="ej_fm" value="${rec.formovka}" min="0" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:13px"></div>
+      <div><label style="display:block;font-size:11px;color:#666;margin-bottom:3px;font-weight:600">Возврат</label><input type="text" inputmode="decimal" id="ej_vz" value="${rec.vozvrat}" min="0" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:13px"></div>
+      <div><label style="display:block;font-size:11px;color:#666;margin-bottom:3px;font-weight:600">Из Канта</label><input type="text" inputmode="decimal" id="ej_pb" value="${rec.pribilo||0}" min="0" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:13px"></div>
+      <div><label style="display:block;font-size:11px;color:#666;margin-bottom:3px;font-weight:600">Реализация</label><input type="text" inputmode="decimal" id="ej_rl" value="${rec.realizaciya}" min="0" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:13px"></div>
+      <div><label style="display:block;font-size:11px;color:#666;margin-bottom:3px;font-weight:600">Перемещение</label><input type="text" inputmode="decimal" id="ej_pr" value="${rec.peremeshenie}" min="0" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:13px"></div>
+      <div><label style="display:block;font-size:11px;color:#666;margin-bottom:3px;font-weight:600">В брак</label><input type="text" inputmode="decimal" id="ej_br" value="${rec.brak}" min="0" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:13px"></div>
     </div>`;
   openModal('editJournalModal');
 }
@@ -1423,19 +1030,19 @@ async function saveJournalEdit(){
     formovka:ni('ej_fm'),vozvrat:ni('ej_vz'),pribilo:ni('ej_pb'),
     realizaciya:ni('ej_rl'),peremeshenie:ni('ej_pr'),brak:ni('ej_br')
   };
+  if(!upd.date){showToast('Укажите дату',true);return;}
+  {const bad=dateOutOfMonth(upd.date);if(bad){showToast(bad,true);return;}}
+  if(badFraction(rec.product,[upd.formovka,upd.vozvrat,upd.pribilo,upd.realizaciya,upd.peremeshenie,upd.brak])){showToast(fractionMsg(rec.product),true);return;}
 
   // Проверка: убираем старый вклад этой записи, добавляем новый, смотрим итоговый остаток
   const agg=getAggregated();
-  const a=agg[rec.product]||{formovka:0,vozvrat:0,realizaciya:0,peremeshenie:0,brak:0};
+  const a=agg[rec.product]||{formovka:0,vozvrat:0,pribilo:0,realizaciya:0,peremeshenie:0,brak:0};
   const withoutThisRecord=
-    (a.formovka-rec.formovka)+(a.vozvrat-rec.vozvrat)
+    (a.formovka-rec.formovka)+(a.vozvrat-rec.vozvrat)+((a.pribilo||0)-(rec.pribilo||0))
     -(a.realizaciya-rec.realizaciya)-(a.peremeshenie-rec.peremeshenie)-(a.brak-rec.brak);
   const baseBalance=(balStart[rec.product]||0)+withoutThisRecord;
   const newEnd=baseBalance+upd.formovka+upd.vozvrat+(upd.pribilo||0)-upd.realizaciya-upd.peremeshenie-upd.brak;
-  if(newEnd<0){
-    showToast(`❌ Остаток уйдёт в минус (${newEnd} шт.). Проверьте введённые цифры.`,true);
-    return;
-  }
+  if(newEnd<0) setTimeout(()=>showToast(`⚠️ «${rec.product}» в минусе: ${newEnd} шт.`,true),1800);
 
   setBtnLoading('saveJBtn',true,'✅ Сохранить');
   try{
@@ -1444,6 +1051,7 @@ async function saveJournalEdit(){
     closeModal('editJournalModal');
     renderTable();updateStats();renderJournal();
     showToast('✅ Запись обновлена — сводка пересчитана');
+    recalcChainFrom(curMonthId);
   }catch(e){showToast('Ошибка: '+e.message,true);}
   finally{setBtnLoading('saveJBtn',false,'✅ Сохранить');}
 }
@@ -1458,6 +1066,7 @@ async function deleteJournalFromModal(){
     closeModal('editJournalModal');
     renderTable();updateStats();renderJournal();
     showToast('Запись удалена');
+    recalcChainFrom(curMonthId);
   }catch(e){showToast('Ошибка: '+e.message,true);}
   finally{setBtnLoading('delJBtn',false,'🗑 Удалить');}
 }
@@ -1470,6 +1079,7 @@ async function deleteJournal(id){
     journal=journal.filter(r=>String(r.id)!==String(id));
     renderTable();updateStats();renderJournal();
     showToast('Запись удалена');
+    recalcChainFrom(curMonthId);
   }catch(e){showToast('Ошибка: '+e.message,true);}
 }
 
@@ -1566,17 +1176,21 @@ async function importFromExcel(input){
       const colPer=hdr.findIndex(c=>c.includes('перемещ'));
       const colBrak=hdr.findIndex(c=>c.includes('брак'));
       const newBs={},newOrder=[],newJournal=[];
-      const nv=v=>{const x=parseInt(v);return isNaN(x)?0:Math.max(0,x);};
+      const nv=v=>{const x=qn(v);return isNaN(x)?0:Math.max(0,x);};
+      const colPrib=hdr.findIndex(c=>c.includes('прибыл')||c.includes('кант'));
       for(let i=headerRow+2;i<rows.length;i++){
         const row=rows[i];
         const name=String(row[colName]||'').trim();
         if(!name||name==='Итого:'||['Начальник','Специалист','Бухгалтер'].some(x=>name.includes(x)))continue;
         if(newBs.hasOwnProperty(name))continue;
         newBs[name]=nv(row[colBs]);newOrder.push(name);
+        const pb=colPrib>=0?nv(row[colPrib]):0;
         const fm=nv(row[colForm]),vz=nv(row[colVoz]),rl=nv(row[colReal]),pr=nv(row[colPer]),br=nv(row[colBrak]);
-        if(fm||vz||rl||pr||br)newJournal.push({product:name,formovka:fm,vozvrat:vz,pribilo:pb,realizaciya:rl,peremeshenie:pr,brak:br});
+        if(fm||vz||pb||rl||pr||br)newJournal.push({product:name,formovka:fm,vozvrat:vz,pribilo:pb,realizaciya:rl,peremeshenie:pr,brak:br});
       }
       if(newOrder.length<5){showToast('Слишком мало строк',true);return;}
+      const badImp=[...new Set(newOrder.filter(n=>badFraction(n,[newBs[n]])).concat(newJournal.filter(j=>badFraction(j.product,[j.formovka,j.vozvrat,j.pribilo,j.realizaciya,j.peremeshenie,j.brak])).map(j=>j.product)))];
+      if(badImp.length){showToast('В файле дробные количества не у ККС: '+badImp.slice(0,5).join(', '),true);return;}
       const monthName=sheetName||file.name.replace('.xlsx','');
       const res=await sbPost('months',{name:monthName});
       const newId=res[0].id;
@@ -1599,14 +1213,13 @@ async function importFromExcel(input){
 // ═══════════════════════════════════════════════════════════
 // PASSWORD
 // ═══════════════════════════════════════════════════════════
-const EDIT_PASSWORD = 'kumshagyl2026';
+const EDIT_PASSWORD = null; // онлайн-версия: редактирование отключено
 let isEditMode = false;
 
 function checkPassword(){
   const val = document.getElementById('pwInput').value;
-  if(val === EDIT_PASSWORD){
+  if(EDIT_PASSWORD && val === EDIT_PASSWORD){
     isEditMode = true;
-    document.getElementById('pwOverlay').style.display = 'none';
     setEditMode(true);
     showToast('✅ Добро пожаловать, специалист!');
   } else {
@@ -1618,14 +1231,13 @@ function checkPassword(){
 
 function viewOnly(){
   isEditMode = false;
-  document.getElementById('pwOverlay').style.display = 'none';
   setEditMode(false);
   showToast('👁 Режим просмотра');
 }
 
 function setEditMode(edit){
   // Buttons to hide in view-only mode
-  const editBtns = ['toggleEntryFormBtn','newMonthBtn','importBtn','balStartBtn','addProductBtn'];
+  const editBtns = ['toggleEntryFormBtn','newMonthBtn','balStartBtn','addProductBtn','renameProductBtn'];
   editBtns.forEach(id=>{
     const el = document.getElementById(id);
     if(el) el.style.display = edit ? '' : 'none';
@@ -1638,7 +1250,7 @@ function setEditMode(edit){
 // ═══════════════════════════════════════════════════════════
 // START
 // ═══════════════════════════════════════════════════════════
-document.getElementById('entryDate')&&(document.getElementById('entryDate').value=today());
+setEditMode(false);
 init();
 </script>
 </body>
